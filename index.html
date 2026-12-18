@@ -133,9 +133,16 @@ function dash(){
   (ct.length?'<div style="margin-bottom:10px">'+ct.map(function(c){return '<div class="mu">'+esc(c)+' \u2013 '+inr(cats[c])+'</div><div class="bar"><i style="width:'+(cats[c]/tot*100)+'%"></i></div>'}).join('')+'</div>':'')+
   (list.length?list.map(function(t){var c=t.type==='income'?'in':t.type==='expense'?'out':'sv',sg=t.type==='income'?'+':'\u2212';return '<div class="row"><div><b>'+esc(t.note||t.cat)+'</b><div class="mu">'+t.date+' &middot; '+esc(t.cat)+'</div></div><div><span class="'+c+'">'+sg+inr(t.amount)+'</span> <button class="g" data-d="'+t.id+'" style="padding:4px 8px;margin-left:6px" aria-label="Delete">\u2715</button></div></div>'}).join(''):'<p class="mu">No transactions in this period.</p>')+'</div>'+
   '<div class="card"><h2>Your details</h2><div class="row"><span class="mu">Name</span><span>'+esc(m.name)+'</span></div><div class="row"><span class="mu">Email</span><span>'+esc(user)+'</span></div><div class="row"><span class="mu">Starting balance</span><span>'+inr(m.opening)+'</span></div>'+
+  '<h2 style="margin-top:16px">Change password</h2><label>New password</label><input id="np" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="np2" type="password" autocomplete="new-password"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sp" style="width:auto"> Show passwords</label><div class="err" id="pe"></div><button class="full" id="cpb">Update password</button>'+
   '<p class="mu">Data is stored in this browser on this device. To use this account on another device, download a backup here and restore it on the login screen.</p><button class="g" id="bk" style="margin-top:0">Download backup</button></div>';
   $('#lo').onclick=function(){user=null;mem.s=null;ls(SESS,null);route()};
   $('#bk').onclick=backup;
+  $('#sp').onchange=function(){['np','np2'].forEach(function(i){$('#'+i).type=$('#sp').checked?'text':'password'})};
+  $('#cpb').onclick=async function(){var mm=me(),e=$('#pe'),n=$('#np').value;e.style.color='';
+    if(n.length<8){e.textContent='New password must be at least 8 characters.';return}
+    if(n!==$('#np2').value){e.textContent='New passwords do not match.';return}
+    var s=crypto.getRandomValues(new Uint32Array(4)).join('-');mm.salt=s;mm.hash=await hash(n,s);save(mm);
+    ['np','np2'].forEach(function(i){$('#'+i).value=''});e.style.color='var(--ok)';e.textContent='Password updated.'};
   document.querySelectorAll('[data-r]').forEach(function(b){b.onclick=function(){tab=b.dataset.r;dash()}});
   if($('#dp')){$('#dp').onchange=function(){if(this.value){daySel=this.value;dash()}};$('#pd').onclick=function(){shiftDay(-1)};$('#nd').onclick=function(){shiftDay(1)}}
   document.querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){var mm=me();mm.tx=mm.tx.filter(function(t){return String(t.id)!==b.dataset.d});save(mm);dash()}});
