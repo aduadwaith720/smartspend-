@@ -41,7 +41,11 @@ button.full{width:100%}
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),USERS='ss_users',SESS='ss_session',user=null,tab='all',daySel=today();
 function ls(k,v){try{if(v===undefined){return JSON.parse(localStorage.getItem(k))}localStorage.setItem(k,JSON.stringify(v))}catch(e){return v===undefined?null:undefined}}
-var mem={}; // fallback if storage is blocked
+var mem={},okStore=true;try{localStorage.setItem('ss_t','1');localStorage.removeItem('ss_t')}catch(e){okStore=false}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+function banner(){return okStore?'':'<div class="card err">Your browser is blocking storage (private mode?). Accounts will be lost when you close this tab. Please open this in a normal window.</div>'}
+function backup(){var b=new Blob([JSON.stringify(users())],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='smartspend-backup.json';document.body.appendChild(a);a.click();a.remove()}
+function restore(f,cb){var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result),u=users();Object.keys(d).forEach(function(k){if(d[k]&&d[k].hash)u[k]=d[k]});saveUsers(u);cb(true)}catch(e){cb(false)}};r.onerror=function(){cb(false)};r.readAsText(f)}
 function users(){return ls(USERS)||mem.u||{}}
 function saveUsers(u){mem.u=u;ls(USERS,u)}
 function inr(n){return '\u20B9'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2})}
@@ -50,14 +54,15 @@ async function hash(pw,salt){var k=await crypto.subtle.importKey('raw',new TextE
 
 function authView(mode){
   var reg=mode==='register';
-  app.innerHTML='<div class="card" style="margin-top:8vh"><h1>SmartSpend</h1><p class="mu">'+(reg?'Create your account to start tracking your money.':'Log in to see your balance, savings and expenses.')+'</p>'+
+  app.innerHTML=banner()+'<div class="card" style="margin-top:8vh"><h1>SmartSpend</h1><p class="mu">'+(reg?'Create your account to start tracking your money.':'Log in to see your balance, savings and expenses.')+'</p>'+
   '<div class="tabs"><button class="'+(reg?'':'on')+'" id="tl">Log in</button><button class="'+(reg?'on':'')+'" id="tr">Create account</button></div>'+
   (reg?'<label>Full name</label><input id="nm" autocomplete="name">':'')+
   '<label>Email</label><input id="em" type="email" autocomplete="email">'+
   '<label>Password</label><input id="pw" type="password" autocomplete="'+(reg?'new-password':'current-password')+'">'+
   (reg?'<label>Confirm password</label><input id="pw2" type="password" autocomplete="new-password">':'')+
-  '<div class="err" id="er"></div><button class="full" id="go">'+(reg?'Create account':'Log in')+'</button></div>';
+  '<div class="err" id="er"></div><button class="full" id="go">'+(reg?'Create account':'Log in')+'</button><label style="margin-top:16px">Have a backup file from another device? Restore it</label><input id="rf" type="file" accept=".json"><div class="mu" id="rm"></div></div>';
   $('#tl').onclick=function(){authView('login')};$('#tr').onclick=function(){authView('register')};
+  $('#rf').onchange=function(){if(this.files[0])restore(this.files[0],function(ok){$('#rm').textContent=ok?'Backup restored. Log in with your old email and password.':'That file could not be read.'})};
   $('#go').onclick=async function(){
     var em=$('#em').value.trim().toLowerCase(),pw=$('#pw').value,er=$('#er'),u=users();
     if(!/^\S+@\S+\.\S+$/.test(em)){er.textContent='Enter a valid email.';return}
@@ -128,8 +133,9 @@ function dash(){
   (ct.length?'<div style="margin-bottom:10px">'+ct.map(function(c){return '<div class="mu">'+esc(c)+' \u2013 '+inr(cats[c])+'</div><div class="bar"><i style="width:'+(cats[c]/tot*100)+'%"></i></div>'}).join('')+'</div>':'')+
   (list.length?list.map(function(t){var c=t.type==='income'?'in':t.type==='expense'?'out':'sv',sg=t.type==='income'?'+':'\u2212';return '<div class="row"><div><b>'+esc(t.note||t.cat)+'</b><div class="mu">'+t.date+' &middot; '+esc(t.cat)+'</div></div><div><span class="'+c+'">'+sg+inr(t.amount)+'</span> <button class="g" data-d="'+t.id+'" style="padding:4px 8px;margin-left:6px" aria-label="Delete">\u2715</button></div></div>'}).join(''):'<p class="mu">No transactions in this period.</p>')+'</div>'+
   '<div class="card"><h2>Your details</h2><div class="row"><span class="mu">Name</span><span>'+esc(m.name)+'</span></div><div class="row"><span class="mu">Email</span><span>'+esc(user)+'</span></div><div class="row"><span class="mu">Starting balance</span><span>'+inr(m.opening)+'</span></div>'+
-  '<p class="mu">Data is stored in this browser on this device. To see the same account on other devices, connect the Supabase backend in your repo.</p></div>';
+  '<p class="mu">Data is stored in this browser on this device. To use this account on another device, download a backup here and restore it on the login screen.</p><button class="g" id="bk" style="margin-top:0">Download backup</button></div>';
   $('#lo').onclick=function(){user=null;mem.s=null;ls(SESS,null);route()};
+  $('#bk').onclick=backup;
   document.querySelectorAll('[data-r]').forEach(function(b){b.onclick=function(){tab=b.dataset.r;dash()}});
   if($('#dp')){$('#dp').onchange=function(){if(this.value){daySel=this.value;dash()}};$('#pd').onclick=function(){shiftDay(-1)};$('#nd').onclick=function(){shiftDay(1)}}
   document.querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){var mm=me();mm.tx=mm.tx.filter(function(t){return String(t.id)!==b.dataset.d});save(mm);dash()}});
